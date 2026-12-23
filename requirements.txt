@@ -1,0 +1,5 @@
+# Runtime dependencies, pinned. Installed by the Dockerfile.
+fastapi==0.162.5
+uvicorn[standard]==0.54.0
+psycopg[binary]==3.3.11
+pydantic-settings==2.15.0

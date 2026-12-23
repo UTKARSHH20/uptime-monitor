@@ -1,0 +1,58 @@
+# Local development: Postgres, plus the API.
+#
+# The schema is applied automatically the first time the database volume is
+# created, from ./schema.sql. If you change schema.sql after that, either
+#   docker compose down -v && docker compose up      (wipes the data)
+# or apply it by hand:
+#   docker compose exec -T db psql -U uptime -d uptime -f - < schema.sql
+#
+# No `version:` key: it is obsolete in Compose v2.
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-uptime}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-uptime}
+      POSTGRES_DB: ${POSTGRES_DB:-uptime}
+      TZ: UTC
+    ports:
+      - "5433:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-uptime} -d ${POSTGRES_DB:-uptime}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    environment:
+      # Inside the compose network the database host is `db`, not localhost.
+      DATABASE_URL: postgresql://${POSTGRES_USER:-uptime}:${POSTGRES_PASSWORD:-uptime}@db:5432/${POSTGRES_DB:-uptime}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Dev only: reload the API on save. Drop this and the --reload flag in prod.
+      - ./app:/app/app:ro
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+  # The worker is a stub on night 0 (see worker/check_sites.py). It becomes a
+  # second service once it does something:
+  #
+  # worker:
+  #   build: .
+  #   command: ["python", "-m", "worker.check_sites"]
+  #   environment:
+  #     DATABASE_URL: postgresql://${POSTGRES_USER:-uptime}:${POSTGRES_PASSWORD:-uptime}@db:5432/${POSTGRES_DB:-uptime}
+  #   depends_on:
+  #     db:
+  #       condition: service_healthy
+
+volumes:
+  db_data:
