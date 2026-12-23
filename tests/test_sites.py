@@ -66,3 +66,57 @@ def test_list_sites_respects_the_limit(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert len(response.json()) == 2
+
+
+def test_get_site_returns_single_site_or_404(client: TestClient) -> None:
+    created = client.post("/sites", json={"url": "https://example.com", "name": "Example"}).json()
+
+    found = client.get(f"/sites/{created['id']}")
+    assert found.status_code == 200
+    assert found.json()["name"] == "Example"
+
+    missing = client.get("/sites/999")
+    assert missing.status_code == 404
+    assert missing.json()["code"] == "not_found"
+
+
+def test_patch_site_updates_only_supplied_fields(client: TestClient) -> None:
+    created = client.post("/sites", json={"url": "https://example.com", "name": "Example"}).json()
+
+    response = client.patch(
+        f"/sites/{created['id']}",
+        json={"name": "Renamed", "is_active": False},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["name"] == "Renamed"
+    assert body["is_active"] is False
+    assert body["expected_status"] == 200
+
+
+def test_delete_site_removes_site_and_returns_204(client: TestClient) -> None:
+    created = client.post("/sites", json={"url": "https://example.com", "name": "Example"}).json()
+
+    deleted = client.delete(f"/sites/{created['id']}")
+    assert deleted.status_code == 204
+
+    assert client.get(f"/sites/{created['id']}").status_code == 404
+    assert client.delete(f"/sites/{created['id']}").status_code == 404
+
+
+def test_list_checks_and_alerts_return_404_for_missing_site(client: TestClient) -> None:
+    assert client.get("/sites/999/checks").status_code == 404
+    assert client.get("/sites/999/alerts").status_code == 404
+
+
+def test_list_checks_and_alerts_for_existing_site(client: TestClient) -> None:
+    created = client.post("/sites", json={"url": "https://example.com", "name": "Example"}).json()
+
+    checks = client.get(f"/sites/{created['id']}/checks")
+    alerts = client.get(f"/sites/{created['id']}/alerts")
+
+    assert checks.status_code == 200
+    assert checks.json() == []
+    assert alerts.status_code == 200
+    assert alerts.json() == []

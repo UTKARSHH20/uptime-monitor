@@ -1,14 +1,10 @@
-"""POST /sites and GET /sites.
+"""Site CRUD and history routes."""
 
-The rest of the API (detail, patch, delete, checks, stats, alerts, badge) is
-nights 4 and 8. Night 0 has the two routes the dashboard cannot work without.
-"""
-
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from app.deps import get_repo
 from app.errors import ApiError
-from app.models import SiteCreate, SiteOut, SiteSummary
+from app.models import AlertOut, CheckOut, SiteCreate, SiteOut, SiteSummary, SiteUpdate
 from app.repo import DuplicateUrl, SitesRepo
 
 router = APIRouter(prefix="/sites", tags=["sites"])
@@ -45,3 +41,76 @@ async def list_sites(
 ) -> list[SiteSummary]:
     rows = await repo.list_sites(limit=limit, before_id=before_id)
     return [SiteSummary(**row) for row in rows]
+
+
+@router.get(
+    "/{site_id}",
+    response_model=SiteSummary,
+    responses={404: {"description": "Site not found"}},
+)
+async def get_site(site_id: int, repo: SitesRepo = Depends(get_repo)) -> SiteSummary:
+    row = await repo.get_site(site_id)
+    if row is None:
+        raise ApiError(404, "not_found", "site not found")
+    return SiteSummary(**row)
+
+
+@router.patch(
+    "/{site_id}",
+    response_model=SiteOut,
+    responses={404: {"description": "Site not found"}},
+)
+async def update_site(
+    site_id: int,
+    body: SiteUpdate,
+    repo: SitesRepo = Depends(get_repo),
+) -> SiteOut:
+    fields = body.model_dump(exclude_unset=True)
+    row = await repo.update_site(site_id, fields)
+    if row is None:
+        raise ApiError(404, "not_found", "site not found")
+    return SiteOut(**row)
+
+
+@router.delete(
+    "/{site_id}",
+    status_code=204,
+    responses={404: {"description": "Site not found"}},
+)
+async def delete_site(site_id: int, repo: SitesRepo = Depends(get_repo)) -> Response:
+    deleted = await repo.delete_site(site_id)
+    if not deleted:
+        raise ApiError(404, "not_found", "site not found")
+    return Response(status_code=204)
+
+
+@router.get(
+    "/{site_id}/checks",
+    response_model=list[CheckOut],
+    responses={404: {"description": "Site not found"}},
+)
+async def list_site_checks(
+    site_id: int,
+    limit: int = Query(default=50, ge=1, le=500),
+    repo: SitesRepo = Depends(get_repo),
+) -> list[CheckOut]:
+    if await repo.get_site(site_id) is None:
+        raise ApiError(404, "not_found", "site not found")
+    rows = await repo.list_checks(site_id, limit=limit)
+    return [CheckOut(**row) for row in rows]
+
+
+@router.get(
+    "/{site_id}/alerts",
+    response_model=list[AlertOut],
+    responses={404: {"description": "Site not found"}},
+)
+async def list_site_alerts(
+    site_id: int,
+    limit: int = Query(default=50, ge=1, le=200),
+    repo: SitesRepo = Depends(get_repo),
+) -> list[AlertOut]:
+    if await repo.get_site(site_id) is None:
+        raise ApiError(404, "not_found", "site not found")
+    rows = await repo.list_alerts(site_id, limit=limit)
+    return [AlertOut(**row) for row in rows]

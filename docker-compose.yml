@@ -42,17 +42,14 @@ services:
       - ./app:/app/app:ro
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
 
-  # The worker is a stub on night 0 (see worker/check_sites.py). It becomes a
-  # second service once it does something:
-  #
-  # worker:
-  #   build: .
-  #   command: ["python", "-m", "worker.check_sites"]
-  #   environment:
-  #     DATABASE_URL: postgresql://${POSTGRES_USER:-uptime}:${POSTGRES_PASSWORD:-uptime}@db:5432/${POSTGRES_DB:-uptime}
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
+  worker:
+    build: .
+    command: ["python", "-m", "worker.check_sites"]
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-uptime}:${POSTGRES_PASSWORD:-uptime}@db:5432/${POSTGRES_DB:-uptime}
+    depends_on:
+      db:
+        condition: service_healthy
 
 volumes:
   db_data:

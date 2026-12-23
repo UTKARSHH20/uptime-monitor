@@ -50,7 +50,17 @@ class Decision:
 def decide(state: SiteState, *, ok: bool) -> Decision:
     """Given the state before a check and whether it passed, return the state
     after it and the alert to send, if any.
-
-    TODO(night 5): implement.
     """
-    raise NotImplementedError("night 5: implement the transitions in the module docstring")
+    if ok:
+        if state.status == "down":
+            return Decision(state=SiteState(status="up", consecutive_failures=0), alert="up")
+        return Decision(state=SiteState(status="up", consecutive_failures=0), alert=None)
+
+    failures = state.consecutive_failures + 1
+    if state.status == "down":
+        return Decision(state=SiteState(status="down", consecutive_failures=failures), alert=None)
+
+    if failures >= 2:
+        return Decision(state=SiteState(status="down", consecutive_failures=failures), alert="down")
+
+    return Decision(state=SiteState(status="up", consecutive_failures=failures), alert=None)

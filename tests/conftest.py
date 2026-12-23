@@ -23,6 +23,8 @@ class FakeRepo:
 
     def __init__(self) -> None:
         self.sites: list[dict] = []
+        self.checks: list[dict] = []
+        self.alerts: list[dict] = []
         self.ping_error: Exception | None = None
         self._next_id = 1
 
@@ -62,6 +64,32 @@ class FakeRepo:
         rows = self.sites
         if before_id is not None:
             rows = [row for row in rows if row["id"] < before_id]
+        return rows[:limit]
+
+    async def get_site(self, site_id: int) -> dict | None:
+        for site in self.sites:
+            if site["id"] == site_id:
+                return site
+        return None
+
+    async def update_site(self, site_id: int, fields: dict) -> dict | None:
+        site = await self.get_site(site_id)
+        if site is None:
+            return None
+        site.update(fields)
+        return site
+
+    async def delete_site(self, site_id: int) -> bool:
+        before = len(self.sites)
+        self.sites = [site for site in self.sites if site["id"] != site_id]
+        return len(self.sites) < before
+
+    async def list_checks(self, site_id: int, *, limit: int) -> list[dict]:
+        rows = [c for c in self.checks if c["site_id"] == site_id]
+        return rows[:limit]
+
+    async def list_alerts(self, site_id: int, *, limit: int) -> list[dict]:
+        rows = [a for a in self.alerts if a["site_id"] == site_id]
         return rows[:limit]
 
 
